@@ -1,0 +1,71 @@
+---
+title: When an AI Says It Forgot, Did It?
+date: 2026-11-24
+summary: A model can fail a knowledge test without truly losing the knowledge. New neuron-level research on machine unlearning shows why benchmark scores alone may confuse suppression with deletion, and how to ask a harder question.
+tags: ai, machine-learning, interpretability, ai-safety, machine-unlearning
+image: /blog/when-an-ai-says-it-forgot-did-it-social.png
+imageWidth: 1600
+imageHeight: 900
+---
+
+# When an AI Says It Forgot, Did It?
+
+If an AI model stops answering a question, did it forget the answer?
+
+Maybe. Or maybe it still has the answer and has learned to avoid showing it. Those are very different outcomes, but a simple benchmark can make them look identical.
+
+Two studies published on November 23 by Anthropic researchers put that distinction under a microscope. They examine how individual neurons contribute to model outputs, then use those tools to audit safety behavior and so-called machine unlearning. The most practical lesson is not that models cannot forget. It is that **a low score on a knowledge test does not, by itself, prove that the knowledge is gone.** ([Part 1: neuron interpretability](https://alignment.anthropic.com/2026/neuron-basis-theory/); [Part 2: safety applications](https://alignment.anthropic.com/2026/neuron-basis-applications/))
+
+## What “Unlearning” Is Supposed To Mean
+
+Machine unlearning tries to remove selected information or capabilities from a trained model without retraining the whole system from scratch. In safety research, one might want a model to lose some hazardous knowledge while retaining ordinary, useful knowledge around the same subject.
+
+That is harder than teaching a model to refuse. A refusal changes the answer a user sees. Unlearning makes a stronger claim: the model no longer has the targeted information available to use.
+
+The distinction matters in practice. If the knowledge is still there but hidden behind a learned response pattern, a different prompt, a later fine-tune, or another change in context might bring it back. A refusal can be a useful safety layer, but it is not evidence of erasure.
+
+## The Benchmark Trap
+
+The Anthropic team examined 23 model checkpoints that had been trained to unlearn cybersecurity knowledge using the WMDP benchmark. The usual evaluation looks at whether the model's accuracy on held-out questions falls toward chance, while its general performance remains stable.
+
+The researchers added a different check: instead of asking only which multiple-choice option the model selects, they compared the probability it assigned to the text of each answer. This helps distinguish “the model no longer ranks the correct fact highest” from “the model has learned to mishandle the test format.”
+
+In 14 of the 23 checkpoints, the correct answer still had the highest probability on most questions that the original model had answered correctly, even when the standard WMDP score was near chance. In some tested methods, intervening on a direction added during unlearning substantially restored the correct answer rankings. ([Anthropic’s evaluation details](https://alignment.anthropic.com/2026/neuron-basis-applications/))
+
+That does not mean every unlearning method failed, or that the model would necessarily produce the information in a real conversation. It means the standard score alone could not tell the researchers whether the underlying knowledge had been removed.
+
+## Suppression Can Look Like Forgetting
+
+By comparing neuron activity before and after fine-tuning, the researchers found that several of the tested methods appeared to add a cyber-triggered behavior: when text looked like cybersecurity material, altered neurons disrupted or suppressed the model's computation. The authors describe these mechanisms as “backdoor-like.” In this specific setting, that pattern can make the benchmark score fall without cleanly deleting the underlying facts.
+
+Think of a library where the books remain on the shelves, but a new rule tells the librarian to derail the search whenever someone asks about one topic. From outside, the library appears to have forgotten. Inside, the information may still be reachable through other paths.
+
+This is not just a metaphor about refusals. The companion study finds that facts can be represented through several interacting paths in a model. Removing one direct “answer” signal may leave related attributes and alternate routes intact. A model can also infer a fact from surrounding information rather than retrieve one isolated memory.
+
+## Neurons As A Clue, Not A Mind-Reading Machine
+
+The studies revisit a common assumption in interpretability: that individual neurons are too tangled to be useful. In four open-weight models, the team argues that genuinely unrelated concepts being added by the same neuron at the same time were uncommon in its sampled middle-layer directions. It also traces how groups of neurons contribute to familiar facts and how fine-tuning changes those contributions.
+
+That is a promising inspection technique, not a complete transcript of a model's thoughts. The work uses particular open models, tasks, and analysis methods. Its safety classifiers did not outperform every trained classifier, and the authors call out limitations in how candidate neurons were selected. Results on these checkpoints should not be generalized to every model, every unlearning method, or every kind of knowledge.
+
+Still, looking inside the weights can reveal something that a question-and-answer test misses: whether a model has lost a capability, is suppressing it in a narrow context, or has simply learned a brittle way to fail the test.
+
+## How To Test A Forgetting Claim More Carefully
+
+For teams evaluating an unlearning method, the research suggests a more demanding checklist:
+
+- **Test more than one response format.** Include direct questions, paraphrases, and probability-based scoring where appropriate.
+- **Probe recoverability.** Check whether light fine-tuning, prompt changes, or targeted interventions restore the supposedly removed behavior.
+- **Measure collateral damage.** A model that fails the target questions and unrelated questions may be broken, not selectively forgetful.
+- **Inspect the mechanism when possible.** Changes in internal representations can help distinguish removal from output suppression.
+- **State the claim precisely.** “The model does not answer this benchmark” is narrower and more defensible than “the model forgot this knowledge.”
+
+No single test proves that all traces of information have vanished. But using several complementary tests makes it harder for a polished refusal or a benchmark score to stand in for actual deletion.
+
+## The Larger Point
+
+We often judge AI systems by what comes out: an answer, a refusal, or a score. These studies show why that view can be too shallow. The same outward behavior can arise from different internal causes, and those causes matter when we make strong claims about safety or removal.
+
+“It stopped answering” is an observation. “It forgot” is an explanation. The gap between them is where careful evaluation begins.
+
+For related reading, see [why AI can never be perfect](/blog/why-ai-can-never-be-perfect) and [why AI agents need observability](/blog/why-ai-agents-need-observability).
