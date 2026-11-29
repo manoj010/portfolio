@@ -1,0 +1,92 @@
+---
+title: Patched PHP in October? Patch Again in November
+date: 2026-11-29
+summary: PHP's November 19 security release fixed seven critical issues, including a session flaw that October's PHP2Shell updates did not cover and a PHP-FPM request-smuggling bug. Most need uncommon setups, which is exactly why teams need to check their configuration, not just their version number.
+tags: php, cybersecurity, vulnerability-management, devops, web-servers
+image: /blog/patched-php-in-october-patch-again-in-november-social.png
+imageWidth: 1600
+imageHeight: 900
+---
+
+# Patched PHP in October? Patch Again in November
+
+If your team rushed to update PHP after [PHP2Shell](/blog/php2shell-php-vulnerabilities-ai-discovery-and-patching) in October, it is tempting to think the job is done.
+
+It is not. On November 19, the PHP project shipped PHP 8.5.13, 8.4.28, 8.3.37, and 8.2.36 as security releases, alongside the new PHP 8.6.0 feature release. ([php.net news archive](https://www.php.net/archive/2026.php))
+
+One of the issues fixed in November was already public in October, and the PHP2Shell releases (8.5.12, 8.4.27, 8.3.36, 8.2.35) did not fix it. Others affect PHP-FPM, sessions, and the engine itself. Third-party write-ups count seven issues rated critical in the release, all scored 9.2 on CVSS 4.0. ([php[architect] breakdown](https://phparch.com/blog/phps-november-security-release-seven-critical-fixes-explained); [Equixly analysis](https://equixly.com/blog/2026/11/20/cve-2026-115560-php-session-rce-needs-no-runtime-switch/))
+
+The good news is that most of these issues are not reachable on a default setup. The PHP project said ahead of the release that the critical issues required "either non-default configuration or uncommon setups." ([php.net, November 18 notice](https://www.php.net/archive/2026.php#2026-11-18-1))
+
+That sounds reassuring until you remember how many production servers have something non-default somewhere.
+
+## The Session Bug October Did Not Fix
+
+Two days after PHP2Shell, the PHP project published an informational advisory for a third issue, later assigned **CVE-2026-115560**. It involved session upload progress, the feature that lets PHP record the progress of a file upload in the user's session.
+
+The October notice described a narrow trigger: an application configures one session serializer (`php_binary` or `php_serialize`), switches to the `php` serializer at runtime with `ini_set()` before `session_start()`, and leaves upload progress enabled. There was no patch at that point. The recommended mitigation was to set `session.upload_progress.enabled=0` until the next release. ([php.net, October 23 advisory](https://www.php.net/archive/2026.php#2026-10-23-1))
+
+The full advisory published with the November release describes a wider path, according to Equixly's analysis. A runtime switch is not required. What matters is whether upload data can be written to a session in one serialization format and later read back by something using the `php` format. For example, two applications or worker pools with different serializer settings could share one session store. ([Equixly](https://equixly.com/blog/2026/11/20/cve-2026-115560-php-session-rce-needs-no-runtime-switch/))
+
+The mechanism is easy to picture. The `php` session format separates records with a `|` character. If attacker-controlled upload data containing a pipe gets read by the wrong decoder, part of that data can be treated as a serialized PHP object. With a suitable class available in the application's dependencies, that can become code execution. ([php[architect]](https://phparch.com/blog/phps-november-security-release-seven-critical-fixes-explained))
+
+The practical lesson: if you checked your code for `ini_set('session.serialize_handler', ...)` in October and found nothing, that check alone no longer settles the question. Look at every application, pool, and virtual host that shares a session directory or Redis database.
+
+## The PHP-FPM Bug Depends On Your Front End
+
+The second issue worth understanding is **CVE-2026-129289**, a request-smuggling bug in PHP-FPM.
+
+FastCGI lets a web server pass requests to PHP-FPM over a connection. Some configurations keep that connection open and reuse it for later requests. If an application opens `php://input` but does not read the request body to the end, the leftover bytes could remain on the reused connection. A carefully shaped body could then be interpreted as a second, forged FastCGI request. Write-ups of the advisory say this can let an unauthenticated attacker run PHP code in the worker. ([php[architect]](https://phparch.com/blog/phps-november-security-release-seven-critical-fixes-explained); [Equixly](https://equixly.com/blog/2026/11/20/cve-2026-115560-php-session-rce-needs-no-runtime-switch/))
+
+This only works when the front end reuses its backend connection, such as nginx with `fastcgi_keep_conn on` or Apache `mod_proxy_fcgi` with `enablereuse=on`. Both default to closing the connection, so a stock setup is outside the demonstrated attack.
+
+But "not the default" is not the same as "not in production." Connection reuse is a common performance tweak. It can arrive through a copied config snippet, a hosting panel, or a container base image. php[architect] notes, for example, that one popular nginx image enables `fastcgi_keep_conn` by default. You may not have chosen it, but you could still be running it.
+
+## The Rest Of The Critical List
+
+The other critical issues, as summarized by php[architect] and Equixly, are narrower but worth knowing about:
+
+- **Partially written session files** (CVE-2026-126714) that could be read back as objects with the default files handler.
+- **A use-after-free after interrupted session shutdown** (CVE-2026-129481), described as an incomplete fix for one of the PHP2Shell bugs.
+- **A date extension use-after-free** (CVE-2026-129496), reachable only when startup warnings are written to a file-based error log.
+- **Two engine use-after-free bugs in fatal-error backtraces** (CVE-2026-129182 and CVE-2026-129474), affecting PHP 8.5 only.
+
+The release also carried several high- and medium-severity fixes in PHP-FPM, Phar, SOAP, DOM, and the standard library. The exact total varies slightly between write-ups depending on how a bundled library update is counted, so check the official ChangeLog for your branch.
+
+At the time of those write-ups, none of the seven critical issues had been reported as exploited in the wild, though a public proof of concept exists for the session bug. ([php[architect]](https://phparch.com/blog/phps-november-security-release-seven-critical-fixes-explained); [Equixly](https://equixly.com/blog/2026/11/20/cve-2026-115560-php-session-rce-needs-no-runtime-switch/))
+
+## Why "Uncommon Setup" Is A Trap
+
+Security advisories often reassure readers that an issue needs a non-default configuration. That is useful information. It is not a reason to skip the update.
+
+Real servers are rarely default. Over time they collect:
+
+- performance tuning copied from a blog post or a previous project
+- several applications sharing one session store to support single sign-on
+- container images whose web server config nobody on the team wrote
+- hosting panels that apply their own PHP-FPM pool settings
+- error-logging settings changed during an old debugging session
+
+Each change made sense at the time. Together they make "is this vulnerable?" a harder question than "which version are we on?" The fastest reliable answer is usually to update, rather than to prove that every server avoids every precondition.
+
+## A Practical Checklist
+
+1. **Update to 8.5.13, 8.4.28, 8.3.37, or 8.2.36** (or 8.6.0), or your distribution's backported package. Distribution packages may carry fixes under older-looking version numbers, so follow your vendor's advisory.
+2. **Restart the workers.** A new package on disk does not change PHP-FPM or mod_php processes that are already running.
+3. **Check the runtime that serves web requests,** not only `php -v` in a shell. The CLI and web SAPI can differ.
+4. **Rebuild container images** that bundle their own PHP instead of relying on host packages.
+5. **If you cannot update yet,** set `session.upload_progress.enabled = 0` in `php.ini` or the FPM pool configuration (not with `ini_set()`), and turn off FastCGI connection reuse at the web server.
+6. **Audit shared session stores.** Use the same `session.serialize_handler` everywhere, or give each application its own save path or Redis database.
+7. **Plan for PHP 8.2 end of life.** The PHP project says 8.2 receives no further security fixes after December 31, 2026. ([php.net](https://www.php.net/archive/2026.php#2026-10-21-5))
+
+## The Patch Cycle Is The Product
+
+PHP2Shell showed how hard it is to get a critical fix from discovery to every running server. November's release is the follow-through: fixing issues that were known but unpatched, closing a gap left by an earlier fix, and handling flaws found while the ecosystem was still looking closely.
+
+That is normal. Security work comes in waves, and the second wave rarely gets the same headlines as the first. The teams that handle it well are the ones that can answer three questions quickly: which PHP is actually serving traffic, how it is configured, and who can restart it today.
+
+## Sources
+
+- [PHP news archive, 2026 (release announcements and advisories)](https://www.php.net/archive/2026.php)
+- [php[architect]: PHP's November security release, seven critical fixes explained](https://phparch.com/blog/phps-november-security-release-seven-critical-fixes-explained)
+- [Equixly: CVE-2026-115560 PHP session RCE needs no runtime switch](https://equixly.com/blog/2026/11/20/cve-2026-115560-php-session-rce-needs-no-runtime-switch/)
