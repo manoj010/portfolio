@@ -21,6 +21,8 @@ type Route =
 function App() {
   const [pathname, setPathname] = useState(window.location.pathname);
   const [hash, setHash] = useState(window.location.hash);
+  // Bumped on every in-app navigation so same-path links (e.g. /blog?page=3 -> /blog) remount the page.
+  const [navigationKey, setNavigationKey] = useState(0);
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, {
     stiffness: 100,
@@ -45,6 +47,7 @@ function App() {
     const handlePopState = () => {
       setPathname(window.location.pathname);
       setHash(window.location.hash);
+      setNavigationKey((key) => key + 1);
     };
 
     window.addEventListener('popstate', handlePopState);
@@ -63,9 +66,10 @@ function App() {
 
       if (url.pathname === '/' || url.pathname.startsWith('/blog')) {
         event.preventDefault();
-        window.history.pushState({}, '', `${url.pathname}${url.hash}`);
+        window.history.pushState({}, '', `${url.pathname}${url.search}${url.hash}`);
         setPathname(url.pathname);
         setHash(url.hash);
+        setNavigationKey((key) => key + 1);
 
         if (url.hash) {
           document.querySelector(url.hash)?.scrollIntoView({ behavior: 'smooth' });
@@ -97,7 +101,7 @@ function App() {
       <Navbar pathname={pathname} />
       
       {route.name === 'blog-list' ? (
-        <ExtraBlogListPage />
+        <ExtraBlogListPage key={navigationKey} />
       ) : route.name === 'blog-post' ? (
         route.slug === 'ai-model-collapse' ? (
           <ExtraBlogPostPage slug={route.slug} />

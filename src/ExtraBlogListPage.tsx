@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Clock, Search, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { blogPosts } from './extraBlogPosts';
 import { formatPostDate, type BlogPost } from './content/blog';
 
@@ -211,13 +211,6 @@ export const ExtraBlogListPage = () => {
   const [state, setState] = useState<ListState>(readStateFromUrl);
   const listRef = useRef<HTMLDivElement>(null);
   const { tag, query } = state;
-
-  useEffect(() => {
-    const handlePopState = () => setState(readStateFromUrl());
-
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
 
   const isFiltering = Boolean(tag || query.trim());
   const filteredPosts = useMemo(
