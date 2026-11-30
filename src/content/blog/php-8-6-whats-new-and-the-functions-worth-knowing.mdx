@@ -1,0 +1,225 @@
+---
+title: "PHP 8.6: What's New, and the Functions Worth Knowing"
+date: 2026-11-30
+summary: PHP 8.6 shipped on November 19 with partial function application, a real Duration type, a native polling API, clamp(), and a long list of smaller functions. It also changes session defaults and turns many silent failures into errors, so upgrading needs a little more than a version bump.
+tags: php, web-development, programming-languages, backend, devops
+image: /blog/php-8-6-whats-new-and-the-functions-worth-knowing-social.png
+imageWidth: 1600
+imageHeight: 900
+---
+
+# PHP 8.6: What's New, and the Functions Worth Knowing
+
+PHP 8.6.0 was released on November 19, 2026, the same day as the [November security release](/blog/patched-php-in-october-patch-again-in-november) for the older branches. ([php.net release announcement](https://www.php.net/releases/8.6/en.php))
+
+Most PHP releases are a mix of a few big ideas and many small fixes. This one leans more toward big ideas. Partial function application changes how you write callbacks. `Time\Duration` finally gives PHP a proper type for "how long". A native polling API gives event-loop libraries a foundation in the language itself. And `clamp()` replaces a line of code almost every PHP project has written by hand.
+
+Here is what is new, with examples, followed by the changes that can break an upgrade.
+
+## Partial Function Application
+
+Partial function application (PFA) lets you call a function with some arguments filled in and a `?` placeholder for the rest. Instead of running the function, PHP returns a `Closure` that waits for the missing arguments.
+
+This is the example from the release announcement:
+
+```php
+$versions = ['8.4', '8.5', '8.6', '8.7', '9.0'];
+
+$supportsPfa = array_filter(
+    $versions,
+    version_compare(?, '8.6', '>='),
+);
+```
+
+In PHP 8.5 and older, the callback had to be an arrow function: `fn ($version) => version_compare($version, '8.6', '>=')`. That works, but it repeats the parameter name only to pass it straight through.
+
+PFA also works with named arguments, which is useful when the missing argument is not the first one:
+
+```php
+$waitBeforeRetry = backoff(
+    Duration::fromSeconds(1),
+    Duration::fromMilliseconds(100),
+    attempt: ?,
+);
+
+$waitBeforeRetry($attempt);
+```
+
+The placeholders are `?` for a single argument and `...` for "the rest of the arguments". Arrow functions are still fine. PFA just removes the boilerplate when a callback only fixes some arguments.
+
+## Time\Duration: A Type For "How Long"
+
+PHP has always had good tools for points in time (`DateTimeImmutable`) and awkward tools for lengths of time. `DateInterval` mixes calendar units like months with clock units like seconds, so "how many seconds is this?" does not always have one answer. Many codebases gave up and passed bare integers, then argued about whether `$timeout = 30` meant seconds or milliseconds.
+
+PHP 8.6 adds `Time\Duration`, a final, immutable class that stores an exact length of time as seconds plus nanoseconds. ([PHP manual: Time\Duration](https://www.php.net/manual/en/class.time-duration.php))
+
+```php
+use Time\Duration;
+
+$timeout = Duration::fromSeconds(30);
+$step    = Duration::fromMilliseconds(250);
+
+$total = $timeout->add($step->multiplyBy(4)); // 31 seconds
+
+echo $total->seconds;      // 31
+echo $total->nanoseconds;  // 0
+```
+
+A few design decisions are worth knowing:
+
+- **Named constructors.** `fromHours()`, `fromMinutes()`, `fromSeconds()`, `fromMilliseconds()`, `fromMicroseconds()`, `fromNanoseconds()`, and `fromIso8601DurationString()`. The constructor itself is private.
+- **No calendar units.** The largest unit is the hour. A month is not a fixed length, so it does not belong in this type.
+- **Comparison operators work; arithmetic operators do not.** You can write `$a < $b` and use `min()` or `max()`, but you add with `->add()`, not `+`.
+- **Methods for arithmetic:** `add()`, `sub()`, `multiplyBy()`, `divideBy()`, `negate()`, `absolute()`, and a static `compare()`.
+- **A range limit.** On 64-bit systems a duration can be about 292 years. Going past that throws `Time\TimeException` instead of overflowing silently.
+
+The main benefit is in function signatures. `function retry(Duration $delay)` tells the caller exactly what to pass, and nobody has to guess the unit.
+
+## A Native Polling API
+
+PHP 8.6 adds the `Io\Poll` namespace, a native way to watch many streams at once and react when one is ready to read or write.
+
+```php
+use Io\Poll\{Context, Event};
+
+$server = stream_socket_server('tcp://0.0.0.0:8080');
+
+// Automatically uses epoll, kqueue, event ports, or WSAPoll
+$poll = new Context();
+$poll->add(new StreamPollHandle($server), [Event::Read]);
+
+foreach ($poll->wait() as $watcher) {
+    $stream = $watcher->getHandle()->getStream();
+    // accept a new client, or read from an existing one
+}
+```
+
+PHP has long had `stream_select()`, but it is built on the old `select()` system call, which does not scale well to many connections. The new API picks the best mechanism the operating system offers: epoll on Linux, kqueue on BSD and macOS, event ports on Solaris, and WSAPoll on Windows.
+
+Most application developers will not write this loop themselves. The people who benefit first are the maintainers of async libraries and long-running servers, such as ReactPHP, AMPHP, and worker-based runtimes, who until now relied on optional extensions for the same job.
+
+The new types are `Io\Poll\Context`, `Watcher`, `Handle`, the `Backend` and `Event` enums, a family of specific exceptions under `Io\Poll`, and `StreamPollHandle` for wrapping ordinary PHP streams.
+
+## clamp()
+
+The smallest headline feature is probably the one you will use most. `clamp()` keeps a value inside a range and returns the nearest boundary if it falls outside:
+
+```php
+var_dump(clamp(-10, 0, 100)); // int(0)
+var_dump(clamp(50, 0, 100));  // int(50)
+var_dump(clamp(110, 0, 100)); // int(100)
+```
+
+It replaces `max($min, min($max, $value))`, a pattern that is easy to get backwards. Unlike that pattern, `clamp()` throws a `ValueError` if `min` is greater than `max`, so a swapped pair of bounds fails loudly instead of returning a wrong value. And because it works with any comparable value, it works with the new `Duration` type too:
+
+```php
+$timeout = clamp(
+    Duration::fromSeconds(30),
+    min: Duration::fromMinutes(1),
+    max: Duration::fromMinutes(10),
+);
+
+echo $timeout->seconds; // 60
+```
+
+## Other Language Features
+
+- **`SortDirection` enum.** A built-in enum with `Ascending` and `Descending` cases, so libraries no longer have to each define their own or pass `'asc'` and `'desc'` strings.
+- **Default values on readonly properties.** A readonly property can now declare a default, for example `public string $parser = SlugParser::class;` in a readonly class.
+- **Stream errors as exceptions.** Stream operations can now report failures with `StreamException` (via `StreamErrorMode::Exception`) instead of warnings. `stream_last_errors()` and `stream_clear_errors()` give structured access to recent stream errors.
+- **Doc comments on parameters.** `ReflectionParameter::getDocComment()` reads a doc comment attached to an individual parameter.
+- **`ReflectionProperty::isReadable()` and `isWritable()`.** These answer whether a property can be read or written from the current scope, which matters now that PHP has asymmetric visibility and property hooks.
+
+## New Functions And Methods
+
+Beyond the headline features, the [migration guide](https://www.php.net/manual/en/migration86.new-functions.php) lists a long set of additions. These are the ones most likely to show up in everyday code:
+
+| Function or method | What it does |
+| --- | --- |
+| `clamp()` | Keeps a value within a minimum and maximum |
+| `grapheme_strrev()` | Reverses a string by user-visible characters, so emoji and accented letters stay intact |
+| `mysqli::quote_string()` / `mysqli_quote_string()` | Escapes a string and wraps it in quotes for the current connection's charset |
+| `ZipArchive::openString()` / `closeString()` | Opens a ZIP archive held in memory, and gets the result back as a string, without temporary files |
+| `stream_last_errors()` / `stream_clear_errors()` | Structured access to recent stream errors |
+| `stream_socket_get_crypto_status()` | Exposes whether a non-blocking TLS stream is waiting to read or write |
+| `gmp_prevprime()` | The counterpart to `gmp_nextprime()` |
+| `gmp_powm_sec()` | Modular exponentiation using GMP's side-channel-resistant variant |
+| `Uri\WhatWg\url_percent_encode()` | Percent-encodes a string using WHATWG URL rules |
+| `Uri\Rfc3986\UriBuilder`, `Uri\WhatWg\UrlBuilder` | Build URIs piece by piece with the URI extension added in PHP 8.5 |
+| `IntlNumberRangeFormatter` | Formats a range of two numbers, such as "3–5 kg", according to a locale |
+| `SpoofChecker::getSkeleton()`, `areBidiConfusable()` | Detect look-alike strings, such as usernames that imitate others |
+
+There are also additions for more specialized work:
+
+- **Sodium** gets IP address encryption (`sodium_crypto_ipcrypt_*`), SHAKE and TurboSHAKE extendable-output functions (`sodium_crypto_xof_*`), and post-quantum key encapsulation with ML-KEM-768 and X-Wing (`sodium_crypto_kem_*`).
+- **OpenSSL** gets `Openssl\Session` and `Openssl\Psk` classes for TLS session resumption and pre-shared keys.
+- **SNMP** gets functions and enums for configuring MIB loading and output formats.
+- **Reflection** gets namespace helpers on `ReflectionAttribute` and `ReflectionConstant`.
+
+## Changes That Can Break Your Upgrade
+
+New features are the fun part. The upgrade risk lives in the [backward-incompatible changes](https://www.php.net/manual/en/migration86.incompatible.php).
+
+### Safer session defaults
+
+Three session settings change their default values:
+
+- `session.use_strict_mode` is now `1` (was `0`)
+- `session.cookie_httponly` is now `1` (was `0`)
+- `session.cookie_samesite` is now `"Lax"` (was unset)
+
+These are the settings security guides have recommended for years, so most applications benefit. Two situations need attention. First, a custom session handler must now implement `validateId()` and `create_sid()`, or strict mode will not work with it, and PHP emits a warning when a handler is missing them. Second, `SameSite=Lax` stops the session cookie from being sent on cross-site POST requests. If you rely on that, for example a payment provider posting back to your site, test that flow.
+
+If your `php.ini` already set these values explicitly, nothing changes for you.
+
+### Silent failures become ValueError
+
+Many functions now throw a `ValueError` where they used to accept bad input quietly. Examples include invalid flags passed to `array_filter()`, `pathinfo()`, or `scandir()`; file paths containing NUL bytes in `file_exists()`, `filesize()`, `stat()`, and similar functions; and out-of-range values for `number_format()` decimals, `sleep()`, and `usleep()`.
+
+This is the right direction. It also means code that "worked" by accident may now stop with an error. Run your test suite on 8.6 before production does it for you.
+
+### Smaller behavior changes
+
+- `trim()`, `ltrim()`, and `rtrim()` now strip the form-feed character `\f` by default.
+- `base_convert()`, `bindec()`, `hexdec()`, and `octdec()` raise a notice when the conversion loses precision.
+- `??` and `empty()` on magic properties no longer call `__get()` when `__isset()` already set the property.
+- `session_encode()` returns an empty string, not `false`, for an empty session.
+
+## Deprecations
+
+Deprecations do not break anything yet, but they show what will be removed in PHP 9.0. ([PHP manual: deprecated features](https://www.php.net/manual/en/migration86.deprecated.php))
+
+- **mbstring regular expressions.** `mb_ereg()`, `mb_ereg_replace()`, `mb_split()`, and the rest of the `mb_ereg*` family are deprecated because the Oniguruma library behind them stopped being maintained in April 2025. The suggested replacement is the `preg_*` functions with the `u` modifier.
+- **`return` inside `finally`.** It silently discards any exception thrown in the `try` block, which is almost never what the author intended.
+- **Old aliases.** `is_double()`, `is_long()`, `is_integer()`, and `doubleval()` are deprecated in favor of `is_float()`, `is_int()`, and `floatval()`.
+- **Locale-dependent comparison.** `strcoll()` and `SORT_LOCALE_STRING` are deprecated in favor of the `Collator` class.
+- **Others:** `spl_object_hash()` (use `spl_object_id()`), `metaphone()`, the third argument to `define()`, and returning a value from `__construct()` or `__destruct()`.
+
+`let` and `is` are also deprecated as names for classes, functions, and constants, which suggests they are reserved for future syntax.
+
+## Should You Upgrade Now?
+
+For new projects, yes. Start on 8.6.
+
+For existing applications, the practical path is:
+
+1. **Check your dependencies.** Frameworks and libraries usually need a release or two to declare 8.6 support.
+2. **Run your tests on 8.6 with deprecations visible.** Fix new `ValueError`s first, then work through deprecation notices.
+3. **Review session behavior.** Pay particular attention to custom save handlers and any flow that depends on cross-site POST requests.
+4. **Search for `mb_ereg` and `mb_split`.** These are the deprecations most likely to need real code changes.
+
+There is also a deadline behind this. PHP 8.2 stops receiving security fixes after December 31, 2026. ([php.net](https://www.php.net/archive/2026.php#2026-10-21-5)) If you are on 8.2, you need to move to a newer branch soon anyway, so 8.6 is worth considering as the target.
+
+## The Shape Of This Release
+
+Looking at the list as a whole, PHP 8.6 adds features that libraries have been building themselves for years: a duration type, an event-loop foundation, a sort direction, a clamp function, structured stream errors. Moving them into the language means less duplicated code across the ecosystem and fewer bugs in that duplicated code.
+
+The other theme is strictness. Safer session defaults, `ValueError` where there used to be silence, and deprecations for features that hide mistakes all push in the same direction. PHP is still forgiving, but less so than it was, and that is mostly good news for the people who have to run it in production.
+
+## Sources
+
+- [PHP 8.6 release announcement](https://www.php.net/releases/8.6/en.php)
+- [PHP 8 ChangeLog, version 8.6.0](https://www.php.net/ChangeLog-8.php)
+- [Migrating from PHP 8.5 to PHP 8.6 (PHP manual)](https://www.php.net/manual/en/migration86.php)
+- [PHP manual: Time\Duration](https://www.php.net/manual/en/class.time-duration.php)
+- [PHP news archive, 2026](https://www.php.net/archive/2026.php)
