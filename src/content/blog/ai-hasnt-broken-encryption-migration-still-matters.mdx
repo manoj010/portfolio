@@ -1,0 +1,69 @@
+---
+title: AI Hasn't Broken Encryption. The Migration Still Matters.
+date: 2026-12-04
+summary: A rare government and industry push for post-quantum cryptography arrived alongside a clear caveat: recent AI advances are not an immediate, widespread threat. Here is what the warning does and does not mean, and why software teams should still plan their migration.
+tags: cybersecurity, cryptography, post-quantum, ai, software-engineering
+image: /blog/ai-hasnt-broken-encryption-migration-still-matters-social.png
+imageWidth: 1600
+imageHeight: 900
+---
+
+# AI Hasn't Broken Encryption. The Migration Still Matters.
+
+When several major technology companies and U.S. security agencies issue closely timed warnings about encryption, it is easy to hear one alarming headline: **AI has broken the internet.**
+
+That is not what the public statements say.
+
+![A visual breakdown of AI research, the current official threat assessment, and future quantum risk](/blog/ai-hasnt-broken-encryption-migration-still-matters-social.png)
+
+On December 3, Amazon, Anthropic, Apple, Cloudflare, Google, Microsoft, OpenAI, and Oracle publicly backed a U.S. government call to move toward post-quantum cryptography. In a separate statement, the NSA, CISA, and the Office of the National Cyber Director said their current assessment was that recent AI advances do not pose an immediate and widespread threat to the cryptography in question. ([Industry statement](https://www.anthropic.com/news/joint-statement-post-quantum-cryptography); [government statement](https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/article/4662453/joint-statement-from-oncd-nsa-and-cisa-on-recent-advances-in-cryptographic-and/))
+
+Both parts matter. The announcement is a reason to take cryptographic modernization seriously. It is not evidence that ordinary encrypted traffic can suddenly be decrypted today.
+
+## Three Different Things Are Being Blended Together
+
+The current discussion combines AI-assisted mathematical research, attacks on cryptographic algorithms, and the future arrival of powerful quantum computers. Those topics are related, but they are not interchangeable.
+
+**AI can help researchers explore mathematics.** A new proof or algorithmic idea may change what experts know about a cryptographic problem. But a mathematical result is not automatically a practical attack: implementation, resources, and the precise algorithm and parameters all matter.
+
+**A cryptographic break is an attack that makes a deployed system meaningfully weaker.** The public agencies have not disclosed enough detail in their joint statement to establish exactly what the recent discoveries are, which systems are affected, or what resources an attacker would need. Their public assessment explicitly says the advances are not an immediate and widespread threat.
+
+**A cryptographically relevant quantum computer is a future machine capable of running algorithms that threaten some of today's public-key cryptography.** That is the reason for the “post-quantum” in post-quantum cryptography (PQC). PQC algorithms are designed to run on conventional computers while resisting attacks from both conventional and future quantum computers.
+
+The basic threat from quantum computing is not new. What changed this week is the urgency and public coordination around migration, alongside statements about recent AI research whose technical details remain undisclosed.
+
+## Why Move Before There Is A Quantum Computer?
+
+Cryptography is embedded in software, hardware, certificates, identity systems, secure connections, and signed updates. Replacing an algorithm is rarely a one-line configuration change across an entire organization.
+
+There is also a “harvest now, decrypt later” risk: an adversary can collect encrypted information today and keep it in the hope of decrypting it in the future. That matters most when the information must remain confidential for many years, such as long-lived health, financial, legal, or government records.
+
+NIST finalized its first PQC standards in 2024 and published a migration roadmap in October 2026. The standards include ML-KEM for establishing shared keys, and ML-DSA and SLH-DSA for digital signatures. NIST says federal agencies' most sensitive systems must transition to PQC for key establishment by the end of 2030 and for digital signatures by the end of 2031. Those dates apply to the specified federal systems; they are not a blanket deadline imposed on every organization. ([NIST transition roadmap](https://csrc.nist.gov/pubs/ir/8547/final); [NIST overview of PQC](https://www.nist.gov/cybersecurity-and-privacy/what-post-quantum-cryptography))
+
+Migration takes time because dependencies cross organizational boundaries. A service may rely on a cloud provider, a certificate authority, a hardware security module, a vendor appliance, and client software that all need compatible support. Some devices cannot be updated after they ship. Waiting until a threat is immediate would leave little room to inventory and replace those systems.
+
+## What The NSA Is Actually Asking Its Audience To Do
+
+The NSA's immediate guidance is directed at National Security Systems and their owners, operators, and vendors. It calls for prioritizing the CNSA 2.0 suite, identifying quantum-vulnerable cryptographic dependencies, planning modernization, and paying particular attention to firmware signatures and hardware roots of trust that may be difficult to update later. ([NSA guidance](https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/))
+
+For other software teams, the useful lesson is not to copy a government cryptographic configuration blindly. It is to find where cryptography lives in your own systems and make replacement possible before you need it.
+
+## A Practical Starting Point For Software Teams
+
+- **Inventory public-key cryptography.** Include TLS, certificates, SSH, code signing, identity, device enrollment, backups, and update mechanisms. Ask vendors what algorithms and transition plans they support.
+- **Prioritize by data lifetime and replacement difficulty.** Data that must stay secret for years and hardware that is hard to patch deserve earlier attention.
+- **Build cryptographic agility.** Keep algorithm choices configurable and isolated behind maintained libraries and protocols so a future change does not require rewriting the whole product.
+- **Test interoperability and performance.** New key and signature sizes can affect bandwidth, latency, storage, constrained devices, and protocol compatibility.
+- **Use standards and trusted libraries.** Do not invent a “quantum-proof” algorithm or enable an unreviewed option because a headline created urgency.
+
+For most application developers, this begins as an inventory and a vendor conversation, not an emergency code change.
+
+## A Warning Is Not A Demonstration
+
+The public statements leave important questions unanswered: which cryptographic problems were affected, whether the techniques are theoretical or practical, and what kinds of systems require the most immediate attention. The statements do not justify claims that common encryption has already been defeated.
+
+At the same time, the underlying migration is already underway for a separate, well-established reason: a future quantum computer could threaten widely used public-key systems, and moving global infrastructure takes years. The new public push makes the transition harder to ignore, but it does not replace technical evidence with a headline.
+
+This is different from the device-level privacy boundary in [why end-to-end encryption does not control the screen](/blog/end-to-end-encryption-does-not-control-the-screen). There, the message is decrypted on a device and another app may see it. Here, the question is whether the cryptographic algorithms protecting keys and signatures will remain safe against future advances.
+
+The calm, useful conclusion is simple: **don't panic about today's encrypted traffic, but don't treat post-quantum migration as a problem for someday.** Start by learning what your systems depend on, how long their data must stay private, and whether their vendors have a credible path to the published standards.
