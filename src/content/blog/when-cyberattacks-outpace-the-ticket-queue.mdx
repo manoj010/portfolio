@@ -1,0 +1,68 @@
+---
+title: When Cyberattacks Outpace the Ticket Queue
+date: 2026-12-07
+summary: A new FBI advisory describes AI-enabled campaigns automating reconnaissance, credential testing, and data theft. The practical lesson is less about sci-fi autonomy and more about making containment, identity controls, and incident response fast enough to keep up.
+tags: cybersecurity, ai, incident-response, identity, infrastructure
+image: /blog/when-cyberattacks-outpace-the-ticket-queue-social.png
+imageWidth: 1600
+imageHeight: 900
+---
+
+# When Cyberattacks Outpace the Ticket Queue
+
+The most important detail in the FBI's latest cyber advisory is not that attackers have invented a new kind of vulnerability. It is that familiar steps in an intrusion can now be chained and repeated faster, across more systems, with less hands-on work.
+
+The FBI says threat actors have used AI-enabled frameworks in campaigns against public and private organizations since at least October. The activity it describes spans reconnaissance through data exfiltration, and includes rapid API probing, credential testing, and attempts to use newly discovered credentials. The advisory does **not** claim that AI independently chooses targets or conducts every attack without people. It describes a change in scale and tempo, not magic. ([FBI/IC3 advisory, December 5](https://www.ic3.gov/PSA/2026/PSA261205); [BleepingComputer's summary of the recommendations](https://www.bleepingcomputer.com/news/security/fbi-urges-automated-defenses-against-ai-powered-cyberattacks/))
+
+![Diagram showing automated reconnaissance, credential abuse, and containment running on different timelines](/blog/when-cyberattacks-outpace-the-ticket-queue-social.png)
+
+## The Old Steps, Repeated Faster
+
+An intrusion can still begin with ordinary weaknesses: an internet-facing service that should not be public, a forgotten partner portal, a permissive service account, or an authentication flow that allows too many guesses. Those are not new classes of failure. What changes when software can rapidly enumerate services, test responses, retry with variations, and keep a useful credential in the loop is how quickly several small gaps can become one path to sensitive systems.
+
+That is why the FBI's indicators are operational rather than cinematic. They include bursts of network traffic, rapid requests across APIs, quick creation of related accounts, authentication probing, and password spraying. Some activity may impersonate legitimate scanners. A single string in a user-agent field is not a dependable defense: the advisory says attackers may change or spoof those values, and network addresses can be reassigned to benign cloud customers. Indicators are clues to corroborate against current telemetry, not a permanent blocklist.
+
+This is a useful distinction for security teams. We do not need to assume that a model has discovered a new exploit to take the warning seriously. Automating the familiar parts of an attack can make a previously manageable exposure much less forgiving.
+
+## The Response Bottleneck Is Often Human
+
+Many organizations have alerts that can identify suspicious behavior, but the next steps still wait for someone to read the alert, open a ticket, find the correct owner, get approval, and make a change. That process is sensible for uncertain signals. It can also be far slower than an automated sequence of reconnaissance and credential use.
+
+The FBI recommends preparing automatic containment for actions such as revoking compromised credentials and isolating affected systems, with security staff reviewing what happened afterward. This is not a call to let an untested detector shut down production. It is a reason to design narrow, reversible responses in advance:
+
+- Revoke a specific token when its owner, scope, or behavior is clearly compromised.
+- Temporarily isolate a host or workload when multiple high-confidence signals agree.
+- Preserve logs and evidence before cleanup changes erase useful context.
+- Notify a named human who can restore access or expand containment when needed.
+
+Automation needs boundaries too. A noisy signal that disables a shared identity provider could create an outage without stopping an attacker. Good incident automation has a defined trigger, a limited blast radius, an audit trail, and a tested recovery path.
+
+## Machine Identities Need Short Leashes
+
+The advisory also points to a quieter risk: attackers may target service accounts, API tokens, and other non-human identities because they can blend into routine system activity. A permanent token with broad access is convenient, but it turns one successful credential theft into a long-lived foothold.
+
+Prefer short-lived credentials scoped to one task and one resource. Review successful and failed service-principal sign-ins, unexpected permission changes, and privileged role assignments. Put sensitive administration interfaces behind trusted access paths. Rate-limit high-impact APIs and alert on abnormal request volumes. These are not exotic AI controls; they are identity and infrastructure controls that become more valuable when actions can be attempted at machine speed.
+
+The same principle applies to internal AI assistants. If an agent reads outside content such as an invoice, email, or support ticket, that content should not be enough to authorize a payment, alter a record, or change system settings. The FBI explicitly recommends requiring human validation before such systems perform sensitive operations.
+
+## Prioritize Paths, Not Just Scores
+
+The FBI advises organizations to focus remediation on exposures that sit on the path to critical systems and sensitive data, rather than simply working down a generic severity list. That is a practical shift in triage. A medium-severity issue on an exposed identity boundary may matter more than a higher-scoring flaw with no reachable route into important assets.
+
+Map the path: what is reachable from the internet, what credentials can reach it, which identities can move laterally, and where valuable data or administrative controls sit. Then test the route continuously. Periodic penetration tests still matter, but the advisory argues for automated testing in network environments so that chained weaknesses can be found before an adversary does.
+
+This is the same systems lesson behind [AI agents needing incident reports](/blog/ai-agent-incident-reports): once software can take actions, observability and containment are part of the product, not paperwork added after something goes wrong. It also connects to [agent identity and ownership](/blog/ai-agents-identity-cards), because a system cannot safely revoke or investigate access if nobody knows which agent or service owns the credential.
+
+## What the Advisory Does Not Establish
+
+The FBI's notice describes campaigns and publishes indicators, but it does not provide a public incident count or name victims. It does not show that every attack was fully autonomous, or that AI created the underlying vulnerabilities. The measured change is that AI-enabled frameworks are being used to streamline multiple intrusion phases. Those limits matter: accurate risk assessment is more useful than either dismissing the warning or treating it as proof that every network is about to be autonomously breached.
+
+The operational takeaway is narrower and more actionable. If an attack can move through routine checks and credentials quickly, a defense that depends on a long human handoff will lose precious time. Make high-confidence containment automatic, keep machine credentials short-lived and tightly scoped, and ensure a human can understand and reverse what the automation did.
+
+The attackers may be changing the tempo. Defenders can change theirs too.
+
+## Sources
+
+- [FBI Internet Crime Complaint Center: Cyber Actors Use Super Intelligence to Automate Attacks Against US Government and Private Sector](https://www.ic3.gov/PSA/2026/PSA261205)
+- [BleepingComputer: FBI urges automated defenses against AI-powered cyberattacks](https://www.bleepingcomputer.com/news/security/fbi-urges-automated-defenses-against-ai-powered-cyberattacks/)
+- [The Hacker News: FBI warns about autonomous AI frameworks targeting government and critical infrastructure](https://thehackernews.com/2026/12/fbi-warns-hackers-are-using-autonomous.html)
