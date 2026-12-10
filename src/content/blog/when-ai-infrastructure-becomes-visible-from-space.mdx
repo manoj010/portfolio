@@ -1,0 +1,69 @@
+---
+title: Satellites Put AI Data-Center Emissions on the Record
+date: 2026-12-10
+summary: A new MIT and Carbon Mapper study used NASA's TEMPO satellite to estimate nitrogen-oxide emissions from the power plant serving one AI data center. The result is not a verdict on all AI infrastructure; it is a new way to independently check what happens beyond the server room.
+tags: ai, data-centers, satellites, emissions, transparency, infrastructure
+image: /blog/ai-infrastructure-visible-from-space-social.png
+imageWidth: 1600
+imageHeight: 900
+---
+
+# Satellites Put AI Data-Center Emissions on the Record
+
+AI has a visibility problem.
+
+The interface is right there: a prompt box, a generated answer, maybe a helpful code suggestion. The infrastructure behind it is mostly somewhere else. We hear about power demand, new generation, and data-center growth, but site-level operating impacts can be difficult for people outside the company to verify.
+
+A new study offers a striking example of how that might change. Researchers from MIT and Carbon Mapper used observations from NASA's TEMPO instrument to estimate nitrogen-oxide emissions from the gas-turbine power plant serving the Colossus 2 AI data center in Southaven, Mississippi. Their work, published in *Proceedings of the National Academy of Sciences*, is a first demonstration of using satellite observations to quantify emissions associated with an AI data center.
+
+The larger story is not simply that a satellite saw pollution. It is that measurement from orbit could become an independent check on infrastructure whose effects are usually discussed through plans, estimates, and company disclosures.
+
+![Illustration of an Earth-observation satellite measuring emissions near a data-center power plant](/blog/ai-infrastructure-visible-from-space-social.png)
+
+---
+
+## What the Researchers Measured
+
+The instrument, TEMPO (Tropospheric Emissions: Monitoring of Pollution), observes air over North America from geostationary orbit. It measures atmospheric signals related to several pollutants, including nitrogen dioxide, a component of nitrogen oxides commonly emitted by combustion sources such as gas turbines.
+
+The team studied observations around Colossus 2 from August 2025 to August 2026. Rather than treating one satellite pass as a precise reading of a smokestack, they combined observations into two-week averages and accounted for wind direction. The instrument's pixels cover areas measured in square kilometers, so the method depends on repeated observations and statistical analysis, not a close-up photograph of an individual turbine.
+
+To estimate emissions, the researchers calibrated their satellite-based method against in-stack continuous emissions data from seven U.S. power plants. They then applied that calibration to the Colossus 2 site. The paper reports an estimated average of about **870 ± 165 kilograms of NOx per hour after February 2026**, with the estimated rate increasing through the study period. MIT's summary says the estimate reached about 1,250 kilograms per hour in August.
+
+The paper also compares its estimate with what would be expected under the facility's March 2026 permit assumptions for 41 turbines operating with best-available emissions controls. On that basis, the estimated rate was about **19 ± 4 times** the expected level. That is a comparison between a satellite-derived estimate and a permit-based scenario; it should not be misread as a complete legal finding about compliance or a measurement of every turbine at every moment.
+
+## Why Nitrogen Oxides Matter
+
+NOx is not the same thing as carbon dioxide. It is an air pollutant that contributes to the formation of ground-level ozone and fine particles and can worsen respiratory and cardiovascular health. It can also contribute to acid deposition.
+
+This distinction matters because AI's environmental footprint is often compressed into a single conversation about electricity or carbon. But a power source has local consequences as well as climate implications. Where generation happens, which equipment is used, what controls are installed, and how those controls perform can all affect nearby air.
+
+The data-center building itself did not emit the NOx in this study. The researchers attributed the signal to the nearby generating station supplying it with electricity. That is exactly why infrastructure accounting needs to follow the chain beyond the servers: the location and operation of the power source can matter as much as the energy demand that motivated it.
+
+## A New Kind of Infrastructure Audit
+
+Satellite observations are useful because they can provide a view that does not depend entirely on a facility publishing its own measurements. TEMPO takes repeated daytime observations over a broad region. By combining those observations with wind data and validated estimation methods, researchers can look for changes near specific sources over time.
+
+This does not make satellites a replacement for ground monitors, stack measurements, or regulatory inspections. The study itself illustrates why: individual readings are coarse and noisy, estimates need calibration, and the reported results average across two-week windows. A satellite estimate cannot tell residents the concentration they breathed on a particular afternoon, and it cannot by itself assign a pollutant's health effect to one facility.
+
+But independent observation changes the transparency equation. If a site begins operating and a persistent atmospheric signal appears nearby, researchers can investigate it, compare it with permits and public records, and track whether the signal changes as equipment or emissions controls change. That creates a way to test public claims against evidence gathered outside the facility.
+
+It also suggests a wider role for Earth-observation systems. As large computing facilities expand, satellites could help identify where air pollution is increasing, which sites merit closer local monitoring, and whether reported improvements show up in the atmosphere. The technique will work best alongside—not instead of—on-site measurements, detailed operational records, and community-level air-quality monitoring.
+
+## What This Study Does Not Prove
+
+One site is not the entire AI industry. The result does not tell us the total NOx emissions of all data centers, the amount of carbon produced by AI workloads, or the health burden experienced by a particular neighborhood. The researchers studied one unusually large facility and a specific power arrangement; other data centers use different mixes of grid electricity, generators, and emissions controls.
+
+Nor does the study establish that AI computation inevitably causes this level of pollution. The emissions pathway depends on engineering and operating choices: the power source, turbine design, control equipment, maintenance, and the way a facility connects to the grid. Better measurement can make those choices more visible, but it does not decide which choices a company or regulator should make.
+
+The most defensible takeaway is both narrower and more consequential: **satellite data can help estimate pollution from power infrastructure associated with an AI data center, and can reveal a signal that might otherwise be hard to independently observe.**
+
+That is a new accountability tool. It can help shift the conversation from abstract forecasts to observed conditions, from promises to trends, and from “AI uses a lot of power” to the more practical question: *what is this particular facility emitting, and is it changing?*
+
+In an earlier post, I wrote about AI's [physical footprint](/blog/ai-physical-footprint). This study adds a different piece to that picture: not just that the infrastructure has material consequences, but that some of those consequences may now be measured from outside the fence line.
+
+## Sources
+
+- MIT News, [Data centers can produce pollution that is detectable from space](https://news.mit.edu/2026/data-centers-can-produce-pollution-detectable-from-space-1208), December 9, 2026.
+- Gauld, Varon, Balasus, and Cusworth, [“Quantifying AI data center nitrogen oxide (NOx) emissions from space”](https://doi.org/10.1073/pnas.2629795123), *Proceedings of the National Academy of Sciences* 123(51), 2026.
+- NASA, [TEMPO mission overview](https://science.nasa.gov/mission/tempo/).
